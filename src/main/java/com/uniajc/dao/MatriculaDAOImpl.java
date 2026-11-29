@@ -121,16 +121,20 @@ public class MatriculaDAOImpl implements IMatriculaDAO {
             return lista;
         }
 
+        String parametro = codigoEstudiantil.trim();
         String sql = "SELECT m.id_matricula, m.estudiante_id, m.fecha_matricula, m.estado, " +
                      "mat.codigo_materia, mat.nombre_materia, mat.creditos, mat.semestre " +
                      "FROM matriculas m " +
                      "JOIN materias mat ON m.codigo_materia = mat.codigo_materia " +
-                     "WHERE m.estudiante_id = ? " +
+                     "LEFT JOIN estudiantes e ON m.estudiante_id = e.id_usuario OR m.estudiante_id = e.codigo_estudiantil " +
+                     "WHERE m.estudiante_id = ? OR e.codigo_estudiantil = ? OR e.id_usuario = ? " +
                      "ORDER BY m.fecha_matricula DESC, m.id_matricula DESC";
         try (Connection conn = obtenerConexion();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, codigoEstudiantil.trim());
+            pstmt.setString(1, parametro);
+            pstmt.setString(2, parametro);
+            pstmt.setString(3, parametro);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     lista.add(mapearMatricula(rs));
