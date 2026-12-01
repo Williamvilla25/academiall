@@ -12,6 +12,7 @@ import java.util.List;
 
 public class ControladorNotas {
 
+    private static final BigDecimal UMBRAL_APROBACION = new BigDecimal("3.0");
     private final ICalificacionDAO calificacionDAO;
 
     public ControladorNotas() {
@@ -30,24 +31,24 @@ public class ControladorNotas {
         if (notaFinal == null) {
             return "INSCRITA";
         }
-        return notaFinal.compareTo(new BigDecimal("3.0")) >= 0 ? "APROBADA" : "REPROBADA";
+        return notaFinal.compareTo(UMBRAL_APROBACION) >= 0 ? "APROBADA" : "REPROBADA";
     }
 
     public void guardarCalificacion(String idMatricula, BigDecimal nota1, BigDecimal nota2, String observaciones)
             throws SQLException {
         if (idMatricula == null || idMatricula.isBlank()) {
-            throw new IllegalArgumentException("Debe seleccionar una matrícula válida.");
+            throw new IllegalArgumentException("El ID de matrícula es obligatorio.");
         }
-        Calificacion calificacion = new Calificacion(idMatricula, nota1, nota2, observaciones);
+        Calificacion calificacion = new Calificacion(idMatricula.trim(), nota1, nota2, observaciones);
         calificacionDAO.registrarOActualizarCalificacion(calificacion);
     }
 
-    public List<EstudianteCalificacionDTO> obtenerPlanillaDocente(String idMateria, String idProfesor)
+    public List<EstudianteCalificacionDTO> listarEstudiantesPorMateriaYProfesor(String codigoMateria, String idProfesor)
             throws SQLException {
-        return calificacionDAO.listarEstudiantesPorMateriaYProfesor(idMateria, idProfesor);
+        return calificacionDAO.listarEstudiantesPorMateriaYProfesor(codigoMateria, idProfesor);
     }
 
-    public ResumenCursoDTO obtenerEstadisticasCurso(String idMateria) throws SQLException {
-        return calificacionDAO.obtenerResumenCurso(idMateria);
+    public ResumenCursoDTO obtenerResumenCurso(String codigoMateria) throws SQLException {
+        return calificacionDAO.obtenerResumenCurso(codigoMateria);
     }
 }
