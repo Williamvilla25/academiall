@@ -260,3 +260,139 @@ BEGIN
      ORDER BY m.semestre, m.nombre;
 END;
 $$;
+
+
+-- ----------------------------------------------------------------------------
+-- MÓDULO 3: DOCENTE, CALIFICACIONES Y REPORTES (Integrante 3: Juan Pablo Rubiano)
+-- ----------------------------------------------------------------------------
+
+-- 7. Registro o Actualización Transaccional de Calificación y Estado de Matrícula
+CREATE OR REPLACE PROCEDURE sp_registrar_o_actualizar_calificacion(
+    IN p_id_matricula VARCHAR,
+    IN p_nota_parcial1 NUMERIC(4,2),
+    IN p_nota_parcial2 NUMERIC(4,2),
+    IN p_observaciones TEXT DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_nota_final NUMERIC(4,2);
+    v_nuevo_estado VARCHAR(20);
+BEGIN
+    -- Validación estricta de rango [0.0, 5.0]
+    IF p_nota_parcial1 IS NULL OR p_nota_parcial2 IS NULL
+       OR p_nota_parcial1 < 0.0 OR p_nota_parcial1 > 5.0
+       OR p_nota_parcial2 < 0.0 OR p_nota_parcial2 > 5.0 THEN
+        RAISE EXCEPTION 'Las notas deben estar en el rango estricto de 0.0 a 5.0 (parcial1: %, parcial2: %).',
+            p_nota_parcial1, p_nota_parcial2;
+    END IF;
+
+    -- Verificar existencia de la matrícula
+    IF NOT EXISTS (SELECT 1 FROM matriculas WHERE id_matricula = p_id_matricula) THEN
+        RAISE EXCEPTION 'No existe la matrícula con ID %.', p_id_matricula;
+    END IF;
+
+    -- Cálculo de nota final redondeada a 2 decimales
+    v_nota_final := ROUND(((p_nota_parcial1 + p_nota_parcial2) / 2.0)::numeric, 2);
+
+    -- Determinar estado académico según umbral 3.0
+    IF v_nota_final >= 3.00 THEN
+        v_nuevo_estado := 'APROBADA';
+    ELSE
+        v_nuevo_estado := 'REPROBADA';
+    END IF;
+
+    -- Insertar o actualizar en calificaciones
+    IF EXISTS (SELECT 1 FROM calificaciones WHERE id_matricula = p_id_matricula) THEN
+        UPDATE calificaciones
+           SET nota_parcial1 = p_nota_parcial1,
+               nota_parcial2 = p_nota_parcial2,
+               nota_final = v_nota_final,
+               observaciones = COALESCE(p_observaciones, observaciones)
+         WHERE id_matricula = p_id_matricula;
+    ELSE
+        INSERT INTO calificaciones (
+            id_matricula,
+            nota_parcial1,
+            nota_parcial2,
+            nota_final,
+            observaciones
+        ) VALUES (
+            p_id_matricula,
+            p_nota_parcial1,
+            p_nota_parcial2,
+            v_nota_final,
+            p_observaciones
+        );
+    END IF;
+
+    -- Sincronizar estado en matriculas (ajusta ::estado_matricula si tu columna usa ese ENUM)
+    UPDATE matriculas
+       SET estado = v_nuevo_estado
+     WHERE id_matricula = p_id_matricula;
+END;
+$$;
+
+-- 8. Listado Consolidado de Estudiantes por Materia y Profesor
+CREATE OR REPLACE FUNCTION sp_listar_estudiantes_por_materia_profesor(
+    p_codigo_materia VARCHAR,
+    p_id_profesor VARCHAR
+)
+RETURNS TABLE (
+    id_matricula VARCHAR,
+    codigo_estudiantil VARCHAR,
+    nombre_estudiante VARCHAR,
+    nota_parcial1 NUMERIC(4,2),
+    nota_parcial2 NUMERIC(4,2),
+    nota_final NUMERIC(4,2),
+    estado_matricula VARCHAR,
+    observaciones TEXT
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        m.id_matricula::VARCHAR,
+        COALESCE(e.codigo_estudiantil, u.id_usuario)::VARCHAR AS codigo_estudiantil,
+        (u.nombre || ' ' || u.apellido)::VARCHAR AS nombre_estudiante,
+        c.nota_parcial1,
+        c.nota_parcial2,
+        c.nota_final,
+        m.estado::VARCHAR AS estado_matricula,
+        c.observaciones
+    FROM matriculas m
+    INNER JOIN materias mat ON mat.codigo_materia = m.codigo_materia
+    INNER JOIN usuarios u ON u.id_usuario = m.estudiante_id
+    LEFT JOIN estudiantes e ON e.id_usuario = u.id_usuario
+    LEFT JOIN calificaciones c ON c.id_matricula = m.id_matricula
+    WHERE m.codigo_materia = p_codigo_materia
+      AND (mat.id_profesor = p_id_profesor OR p_id_profesor IS NULL)
+    ORDER BY nombre_estudiante ASC;
+END;
+$$;
+
+-- 9. Resumen Académico por Curso / Materia
+CREATE OR REPLACE FUNCTION sp_resumen_academico_curso(
+    p_codigo_materia VARCHAR
+)
+RETURNS TABLE (
+    total_alumnos BIGINT,
+    aprobados BIGINT,
+    reprobados BIGINT,
+    promedio_general NUMERIC(4,2)
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        COUNT(m.id_matricula)::BIGINT AS total_alumnos,
+        COUNT(*) FILTER (WHERE UPPER(TRIM(m.estado::text)) = 'APROBADA')::BIGINT AS aprobados,
+        COUNT(*) FILTER (WHERE UPPER(TRIM(m.estado::text)) = 'REPROBADA')::BIGINT AS reprobados,
+        COALESCE(ROUND(AVG(c.nota_final)::numeric, 2), 0.00)::NUMERIC(4,2) AS promedio_general
+    FROM matriculas m
+    LEFT JOIN calificaciones c ON c.id_matricula = m.id_matricula
+    WHERE m.codigo_materia = p_codigo_materia;
+END;
+$$;
