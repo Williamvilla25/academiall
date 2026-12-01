@@ -20,18 +20,30 @@ public class ControladorNotas {
     }
 
     public ControladorNotas(ICalificacionDAO calificacionDAO) {
-        this.calificacionDAO = calificacionDAO;
+        this.calificacionDAO = (calificacionDAO != null) ? calificacionDAO : new CalificacionDAOImpl();
+    }
+
+    public ControladorNotas(ICalificacionDAO calificacionDAO, Object matriculaDAO) {
+        this.calificacionDAO = (calificacionDAO != null) ? calificacionDAO : new CalificacionDAOImpl();
+    }
+
+    public BigDecimal calcularPromedio(BigDecimal nota1, BigDecimal nota2) {
+        return Calificacion.calcularPromedio(nota1, nota2);
     }
 
     public BigDecimal calcularNotaFinalPreview(BigDecimal nota1, BigDecimal nota2) {
-        return Calificacion.calcularPromedio(nota1, nota2);
+        return calcularPromedio(nota1, nota2);
+    }
+
+    public boolean esAprobado(BigDecimal notaFinal) {
+        return notaFinal != null && notaFinal.compareTo(UMBRAL_APROBACION) >= 0;
     }
 
     public String proyectarEstado(BigDecimal notaFinal) {
         if (notaFinal == null) {
             return "INSCRITA";
         }
-        return notaFinal.compareTo(UMBRAL_APROBACION) >= 0 ? "APROBADA" : "REPROBADA";
+        return esAprobado(notaFinal) ? "APROBADA" : "REPROBADA";
     }
 
     public void guardarCalificacion(String idMatricula, BigDecimal nota1, BigDecimal nota2, String observaciones)
