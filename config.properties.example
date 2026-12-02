@@ -1,0 +1,4 @@
+HOST=tu-host-neon.aws.neon.tech
+USER=tu_usuario
+PASSWORD=tu_contrasena
+URL=jdbc:postgresql://tu-host-neon.aws.neon.tech/neondb?sslmode=require&channel_binding=require

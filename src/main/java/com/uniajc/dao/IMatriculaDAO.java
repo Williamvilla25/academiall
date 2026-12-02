@@ -12,4 +12,5 @@ public interface IMatriculaDAO {
     boolean actualizarEstado1(Long idMatricula, EstadoMatricula estado);
     void actualizarEstado(Long idMatricula, EstadoMatricula nuevoEstado);
     boolean actualizarEstado(String idMatricula, EstadoMatricula estado);
+    default String getUltimoError() { return null; }
 }

@@ -60,8 +60,11 @@ public class ConexionBD {
 
     public synchronized Connection getConexion() throws SQLException {
         if (conexion == null || conexion.isClosed()) {
-            if (url == null) {
+            if (url == null || url.isBlank()) {
                 cargarConfiguracion();
+            }
+            if (url == null || url.isBlank()) {
+                throw new SQLException("No se encontró el archivo 'config.properties' o la propiedad 'URL' de conexión está vacía.");
             }
             if (usuario != null && contrasena != null) {
                 conexion = DriverManager.getConnection(url, usuario, contrasena);

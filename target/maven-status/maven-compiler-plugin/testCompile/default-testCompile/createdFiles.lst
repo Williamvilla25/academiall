@@ -1,0 +1,13 @@
+com\uniajc\controller\ControladorNotasTest$FakeCalificacionDAO.class
+com\uniajc\controller\MatriculaAcademicaTest.class
+com\uniajc\dao\MateriaDAOImplTest.class
+com\uniajc\controller\MatriculaAcademicaTest$FakeMatriculaDAO.class
+com\uniajc\model\UsuarioTest.class
+com\uniajc\dao\MatriculaDAOImplTest.class
+com\uniajc\model\CalificacionTest.class
+com\uniajc\controller\ControladorLoginTest$FakeUsuarioDAO.class
+com\uniajc\dao\UsuarioDAOSpTest.class
+com\uniajc\controller\ControladorNotasTest.class
+com\uniajc\controller\MatriculaAcademicaTest$FakeMateriaDAO.class
+com\uniajc\controller\ControladorLoginTest.class
+com\uniajc\dao\UsuarioDAOSpTest$UsuarioDAOSpMock.class
