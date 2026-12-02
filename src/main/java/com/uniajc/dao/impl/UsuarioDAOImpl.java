@@ -9,6 +9,7 @@ import com.uniajc.modelo.Usuario;
 import com.uniajc.modelo.enums.EstadoUsuario;
 import com.uniajc.modelo.enums.RolUsuario;
 import com.uniajc.util.ConexionBD;
+import com.uniajc.util.ErrorMensajeUtil;
 
 import java.sql.CallableStatement;
 import java.sql.Connection;
@@ -41,6 +42,7 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
 
     @Override
     public Usuario buscarPorCorreo(String correo) {
+        ultimoError = null;
         if (correo == null || correo.trim().isBlank()) return null;
         String sql = SELECT_BASE + "WHERE u.correo = ?";
         try {
@@ -54,14 +56,15 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
                 }
             }
         } catch (SQLException e) {
-            ultimoError = e.getMessage();
-            System.err.println("Error en buscarPorCorreo: " + e.getMessage());
+            ultimoError = ErrorMensajeUtil.traducirSQLException(e);
+            System.err.println("Error en buscarPorCorreo: " + ultimoError);
         }
         return null;
     }
 
     @Override
     public Usuario buscarPorId(String idUsuario) {
+        ultimoError = null;
         if (idUsuario == null || idUsuario.trim().isBlank()) return null;
         String sql = SELECT_BASE + "WHERE u.id_usuario = ?";
         try {
@@ -75,8 +78,8 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
                 }
             }
         } catch (SQLException e) {
-            ultimoError = e.getMessage();
-            System.err.println("Error en buscarPorId: " + e.getMessage());
+            ultimoError = ErrorMensajeUtil.traducirSQLException(e);
+            System.err.println("Error en buscarPorId: " + ultimoError);
         }
         return null;
     }
@@ -126,8 +129,8 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
                 return true;
             }
         } catch (SQLException e) {
-            ultimoError = e.getMessage();
-            System.err.println("Aviso al ejecutar sp_crear_usuario_con_perfil: " + e.getMessage() + ". Intentando fallback transaccional...");
+            ultimoError = ErrorMensajeUtil.traducirSQLException(e);
+            System.err.println("Aviso al ejecutar sp_crear_usuario_con_perfil: " + ultimoError + ". Intentando fallback transaccional...");
             return insertarFallback(usuario, extra1, extra2, semestre);
         }
     }
@@ -204,8 +207,8 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
             conn.setAutoCommit(true);
             return true;
         } catch (SQLException e) {
-            ultimoError = e.getMessage();
-            System.err.println("Error en fallback de insertar usuario: " + e.getMessage());
+            ultimoError = ErrorMensajeUtil.traducirSQLException(e);
+            System.err.println("Error en fallback de insertar usuario: " + ultimoError);
             if (conn != null) {
                 try {
                     conn.rollback();
@@ -273,8 +276,8 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
             conn.setAutoCommit(true);
             return true;
         } catch (SQLException e) {
-            ultimoError = e.getMessage();
-            System.err.println("Error en actualizar usuario: " + e.getMessage());
+            ultimoError = ErrorMensajeUtil.traducirSQLException(e);
+            System.err.println("Error en actualizar usuario: " + ultimoError);
             if (conn != null) {
                 try {
                     conn.rollback();
@@ -309,8 +312,8 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
                 return true;
             }
         } catch (SQLException e) {
-            ultimoError = e.getMessage();
-            System.err.println("Error al ejecutar sp_cambiar_estado_usuario: " + e.getMessage());
+            ultimoError = ErrorMensajeUtil.traducirSQLException(e);
+            System.err.println("Error al ejecutar sp_cambiar_estado_usuario: " + ultimoError);
             return false;
         }
     }
@@ -360,6 +363,7 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
 
     @Override
     public List<Usuario> listarTodos() {
+        ultimoError = null;
         List<Usuario> usuarios = new ArrayList<>();
         String sql = SELECT_BASE + "ORDER BY u.id_usuario ASC";
         try {
@@ -371,8 +375,8 @@ public class UsuarioDAOImpl implements IUsuarioDAO {
                 }
             }
         } catch (SQLException e) {
-            ultimoError = e.getMessage();
-            System.err.println("Error en listarTodos: " + e.getMessage());
+            ultimoError = ErrorMensajeUtil.traducirSQLException(e);
+            System.err.println("Error en listarTodos: " + ultimoError);
         }
         return usuarios;
     }

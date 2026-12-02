@@ -16,12 +16,16 @@ C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\enums\Est
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\enums\RolUsuario.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\EstadoMatricula.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\Estudiante.java
+C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\EstudianteCalificacionDTO.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\Materia.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\Matricula.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\Profesor.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\ReporteGlobalDTO.java
+C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\ResumenCursoDTO.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\modelo\Usuario.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\util\ConexionBD.java
+C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\util\ErrorMensajeUtil.java
+C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\vista\EstiloUI.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\vista\VistaAcademica.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\vista\VistaAdminDashboard.java
 C:\Users\ASUS\Documents\412\academiall\src\main\java\com\uniajc\vista\VistaLogin.java

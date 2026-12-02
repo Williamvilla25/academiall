@@ -8,6 +8,7 @@ import com.uniajc.util.ConexionBD;
 import java.math.BigDecimal;
 import java.sql.CallableStatement;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -100,5 +101,44 @@ public class CalificacionDAOImpl implements ICalificacionDAO {
             }
         }
         return resumen;
+    }
+
+    @Override
+    public List<EstudianteCalificacionDTO> listarCalificacionesPorEstudiante(String idOCodigoEstudiante) throws SQLException {
+        List<EstudianteCalificacionDTO> resultado = new ArrayList<>();
+        if (idOCodigoEstudiante == null || idOCodigoEstudiante.isBlank()) {
+            return resultado;
+        }
+        String sql = "SELECT m.id_matricula, mat.codigo_materia, mat.nombre_materia, " +
+                     "       c.nota_parcial1, c.nota_parcial2, c.nota_final, " +
+                     "       m.estado::text AS estado_matricula, c.observaciones " +
+                     "FROM matriculas m " +
+                     "JOIN materias mat ON m.codigo_materia = mat.codigo_materia " +
+                     "LEFT JOIN estudiantes e ON m.estudiante_id = e.id_usuario OR m.estudiante_id = e.codigo_estudiantil " +
+                     "LEFT JOIN calificaciones c ON c.id_matricula = m.id_matricula " +
+                     "WHERE m.estudiante_id = ? OR e.codigo_estudiantil = ? OR e.id_usuario = ? " +
+                     "ORDER BY mat.semestre ASC, mat.nombre_materia ASC";
+        Connection conn = ConexionBD.obtenerInstancia().getConexion();
+        String param = idOCodigoEstudiante.trim();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, param);
+            ps.setString(2, param);
+            ps.setString(3, param);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    EstudianteCalificacionDTO dto = new EstudianteCalificacionDTO();
+                    dto.setIdMatricula(rs.getString("id_matricula"));
+                    dto.setCodigoEstudiante(rs.getString("codigo_materia"));
+                    dto.setNombreEstudiante(rs.getString("nombre_materia"));
+                    dto.setNota1(rs.getBigDecimal("nota_parcial1"));
+                    dto.setNota2(rs.getBigDecimal("nota_parcial2"));
+                    dto.setNotaFinal(rs.getBigDecimal("nota_final"));
+                    dto.setEstadoMatricula(rs.getString("estado_matricula"));
+                    dto.setObservaciones(rs.getString("observaciones"));
+                    resultado.add(dto);
+                }
+            }
+        }
+        return resultado;
     }
 }

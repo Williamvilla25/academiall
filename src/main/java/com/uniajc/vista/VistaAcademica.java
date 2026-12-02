@@ -8,6 +8,8 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +23,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
-import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -29,16 +30,21 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 
 import com.uniajc.controlador.ControladorAcademico;
+import com.uniajc.dao.CalificacionDAOImpl;
+import com.uniajc.dao.ICalificacionDAO;
 import com.uniajc.dao.MateriaDAOImpl;
 import com.uniajc.dao.MatriculaDAOImpl;
 import com.uniajc.modelo.EstadoMatricula;
+import com.uniajc.modelo.EstudianteCalificacionDTO;
 import com.uniajc.modelo.Materia;
 import com.uniajc.modelo.Matricula;
 import com.uniajc.modelo.Usuario;
+import com.uniajc.util.ErrorMensajeUtil;
 
 public class VistaAcademica extends JFrame {
 
     private final ControladorAcademico controlador;
+    private final ICalificacionDAO calificacionDAO;
     private final Usuario usuarioActual;
     private final String codigoEstudiantil;
 
@@ -47,6 +53,10 @@ public class VistaAcademica extends JFrame {
 
     private JTable tablaInscritas;
     private DefaultTableModel modeloInscritas;
+
+    private JTable tablaNotas;
+    private DefaultTableModel modeloNotas;
+    private JLabel lblPromedioGeneral;
 
     private JButton btnMatricular;
     private JButton btnCancelarMatricula;
@@ -65,15 +75,17 @@ public class VistaAcademica extends JFrame {
     public VistaAcademica(Usuario usuarioActual) {
         this.usuarioActual = usuarioActual;
         this.controlador = new ControladorAcademico(new MateriaDAOImpl(), new MatriculaDAOImpl());
+        this.calificacionDAO = new CalificacionDAOImpl();
         this.codigoEstudiantil = resolverCodigoEstudiantil(usuarioActual);
 
         String nombreTitulo = obtenerNombreVisible(usuarioActual, "Invitado");
 
-        setTitle("Módulo Académico - UNIAJC (" + nombreTitulo + ")");
-        setSize(900, 580);
-        setMinimumSize(new Dimension(760, 480));
+        setTitle("Academiall — Módulo Académico (" + nombreTitulo + ")");
+        setSize(980, 660);
+        setMinimumSize(new Dimension(840, 520));
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
+        getContentPane().setBackground(EstiloUI.COLOR_FONDO);
 
         initComponents();
         cargarDatos();
@@ -82,15 +94,32 @@ public class VistaAcademica extends JFrame {
     private void initComponents() {
         setLayout(new BorderLayout(10, 10));
 
-        JPanel contenedor = new JPanel(new BorderLayout(10, 10));
-        contenedor.setBorder(new EmptyBorder(12, 14, 12, 14));
+        JPanel contenedor = new JPanel(new BorderLayout(14, 14));
+        contenedor.setBackground(EstiloUI.COLOR_FONDO);
+        contenedor.setBorder(new EmptyBorder(16, 18, 16, 18));
 
-        contenedor.add(crearPanelSuperior(), BorderLayout.NORTH);
+        JPanel panelNorte = new JPanel(new BorderLayout(10, 10));
+        panelNorte.setBackground(EstiloUI.COLOR_FONDO);
+
+        String nombre = obtenerNombreVisible(usuarioActual, "Invitado");
+        String rol = (usuarioActual != null && usuarioActual.getRol() != null)
+                ? usuarioActual.getRol().name()
+                : "ESTUDIANTE";
+        panelNorte.add(EstiloUI.crearCabecera(
+                "Portal Académico y Gestión de Matrículas",
+                "Sesión activa: " + nombre + " | Perfil: " + rol,
+                this
+        ), BorderLayout.NORTH);
+        panelNorte.add(crearPanelSuperior(nombre, rol), BorderLayout.SOUTH);
+
+        contenedor.add(panelNorte, BorderLayout.NORTH);
 
         JTabbedPane pestanas = new JTabbedPane();
         pestanas.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        pestanas.setBackground(Color.WHITE);
         pestanas.addTab("Oferta Académica Disponible", crearPanelOferta());
         pestanas.addTab("Mis Asignaturas Inscritas", crearPanelInscritas());
+        pestanas.addTab("Mis Calificaciones", crearPanelCalificaciones());
         contenedor.add(pestanas, BorderLayout.CENTER);
 
         contenedor.add(crearPanelNotificacion(), BorderLayout.SOUTH);
@@ -98,11 +127,7 @@ public class VistaAcademica extends JFrame {
         add(contenedor, BorderLayout.CENTER);
     }
 
-    private Component crearPanelSuperior() {
-        String nombre = obtenerNombreVisible(usuarioActual, "Invitado");
-        String rol = (usuarioActual != null && usuarioActual.getRol() != null)
-                ? usuarioActual.getRol().name()
-                : "ESTUDIANTE";
+    private Component crearPanelSuperior(String nombre, String rol) {
         String carrera = resolverPropiedadTexto(usuarioActual,
                 new String[]{"getCarrera", "getPrograma", "getProgramaAcademico"},
                 "Ingeniería de Software");
@@ -110,25 +135,24 @@ public class VistaAcademica extends JFrame {
                 new String[]{"getSemestre", "getSemestreActual"},
                 "N/A");
 
-        JPanel card = new JPanel(new GridLayout(2, 2, 12, 6));
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder("Resumen del Estudiante — " + rol),
-                new EmptyBorder(6, 10, 8, 10)
-        ));
-
+        JPanel card = EstiloUI.crearCard(new GridLayout(2, 2, 14, 8), 14);
         Font fontBase = new Font("Segoe UI", Font.PLAIN, 13);
 
-        JLabel lblNombre = new JLabel("Nombre: " + nombre);
+        JLabel lblNombre = new JLabel("Estudiante: " + nombre + " (" + rol + ")");
         lblNombre.setFont(fontBase.deriveFont(Font.BOLD));
+        lblNombre.setForeground(EstiloUI.COLOR_TEXTO);
 
         JLabel lblCodigo = new JLabel("Código Estudiantil: " + codigoEstudiantil);
         lblCodigo.setFont(fontBase);
+        lblCodigo.setForeground(EstiloUI.COLOR_TEXTO);
 
-        JLabel lblCarrera = new JLabel("Carrera: " + carrera);
+        JLabel lblCarrera = new JLabel("Programa Académico: " + carrera);
         lblCarrera.setFont(fontBase);
+        lblCarrera.setForeground(EstiloUI.COLOR_MUTED);
 
-        JLabel lblSemestre = new JLabel("Semestre actual: " + semestre);
+        JLabel lblSemestre = new JLabel("Semestre Actual: " + semestre);
         lblSemestre.setFont(fontBase);
+        lblSemestre.setForeground(EstiloUI.COLOR_MUTED);
 
         card.add(lblNombre);
         card.add(lblCodigo);
@@ -139,10 +163,9 @@ public class VistaAcademica extends JFrame {
     }
 
     private Component crearPanelOferta() {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBorder(new EmptyBorder(10, 6, 6, 6));
+        JPanel panel = EstiloUI.crearCard(new BorderLayout(10, 10), 12);
 
-        String[] columnas = {"Código", "Asignatura", "Créditos", "Semestre"};
+        String[] columnas = {"Código", "Asignatura", "Créditos", "Semestre", "Cupos Disponibles"};
         modeloOferta = new DefaultTableModel(columnas, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -151,19 +174,17 @@ public class VistaAcademica extends JFrame {
         };
 
         tablaOferta = new JTable(modeloOferta);
-        tablaOferta.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        tablaOferta.setRowHeight(26);
-        tablaOferta.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        tablaOferta.getTableHeader().setReorderingAllowed(false);
+        EstiloUI.estilizarTabla(tablaOferta, -1);
 
         panel.add(new JScrollPane(tablaOferta), BorderLayout.CENTER);
 
-        JPanel barraAcciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
-        JButton btnRefrescar = new JButton("Actualizar Oferta");
+        JPanel barraAcciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        barraAcciones.setBackground(Color.WHITE);
+
+        JButton btnRefrescar = EstiloUI.crearBotonSecundario("Actualizar Oferta");
         btnRefrescar.addActionListener(e -> cargarDatos());
 
-        btnMatricular = new JButton("Matricular Asignatura");
-        btnMatricular.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        btnMatricular = EstiloUI.crearBotonPrimario("Matricular Asignatura");
         btnMatricular.addActionListener(e -> accionMatricularAsignatura());
 
         barraAcciones.add(btnRefrescar);
@@ -174,8 +195,7 @@ public class VistaAcademica extends JFrame {
     }
 
     private Component crearPanelInscritas() {
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBorder(new EmptyBorder(10, 6, 6, 6));
+        JPanel panel = EstiloUI.crearCard(new BorderLayout(10, 10), 12);
 
         String[] columnas = {"Código Matrícula", "Código Materia", "Asignatura", "Créditos", "Semestre", "Estado"};
         modeloInscritas = new DefaultTableModel(columnas, 0) {
@@ -186,10 +206,7 @@ public class VistaAcademica extends JFrame {
         };
 
         tablaInscritas = new JTable(modeloInscritas);
-        tablaInscritas.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        tablaInscritas.setRowHeight(26);
-        tablaInscritas.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        tablaInscritas.getTableHeader().setReorderingAllowed(false);
+        EstiloUI.estilizarTabla(tablaInscritas, 5);
         tablaInscritas.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 actualizarEstadoBotonCancelar();
@@ -198,18 +215,52 @@ public class VistaAcademica extends JFrame {
 
         panel.add(new JScrollPane(tablaInscritas), BorderLayout.CENTER);
 
-        JPanel barraAcciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
-        JButton btnRefrescar = new JButton("Actualizar Lista");
+        JPanel barraAcciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        barraAcciones.setBackground(Color.WHITE);
+
+        JButton btnRefrescar = EstiloUI.crearBotonSecundario("Actualizar Lista");
         btnRefrescar.addActionListener(e -> cargarDatos());
 
-        btnCancelarMatricula = new JButton("Cancelar Matrícula");
-        btnCancelarMatricula.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        btnCancelarMatricula = EstiloUI.crearBotonPeligro("Cancelar Matrícula");
         btnCancelarMatricula.setEnabled(false);
         btnCancelarMatricula.addActionListener(e -> accionCancelarMatricula());
 
         barraAcciones.add(btnRefrescar);
         barraAcciones.add(btnCancelarMatricula);
         panel.add(barraAcciones, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private Component crearPanelCalificaciones() {
+        JPanel panel = EstiloUI.crearCard(new BorderLayout(10, 10), 12);
+
+        String[] columnas = {"ID Matrícula", "Código", "Asignatura", "Parcial 1", "Parcial 2", "Nota Final", "Estado", "Observaciones"};
+        modeloNotas = new DefaultTableModel(columnas, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+
+        tablaNotas = new JTable(modeloNotas);
+        EstiloUI.estilizarTabla(tablaNotas, 6);
+
+        panel.add(new JScrollPane(tablaNotas), BorderLayout.CENTER);
+
+        JPanel barraInferior = new JPanel(new BorderLayout());
+        barraInferior.setBackground(Color.WHITE);
+
+        lblPromedioGeneral = new JLabel("Promedio general acumulado: —");
+        lblPromedioGeneral.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        lblPromedioGeneral.setForeground(EstiloUI.COLOR_PRIMARIO_DARK);
+
+        JButton btnRefrescarNotas = EstiloUI.crearBotonSecundario("Actualizar Notas");
+        btnRefrescarNotas.addActionListener(e -> cargarDatos());
+
+        barraInferior.add(lblPromedioGeneral, BorderLayout.WEST);
+        barraInferior.add(btnRefrescarNotas, BorderLayout.EAST);
+        panel.add(barraInferior, BorderLayout.SOUTH);
 
         return panel;
     }
@@ -227,8 +278,8 @@ public class VistaAcademica extends JFrame {
     private Component crearPanelNotificacion() {
         panelNotificacion = new JPanel(new BorderLayout());
         panelNotificacion.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(180, 190, 200)),
-                new EmptyBorder(8, 12, 8, 12)
+                BorderFactory.createLineBorder(EstiloUI.COLOR_BORDE, 1, true),
+                new EmptyBorder(10, 14, 10, 14)
         ));
         panelNotificacion.setBackground(new Color(240, 244, 248));
         panelNotificacion.setVisible(false);
@@ -248,15 +299,15 @@ public class VistaAcademica extends JFrame {
         if (exito) {
             panelNotificacion.setBackground(new Color(212, 237, 218));
             panelNotificacion.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(new Color(40, 167, 69)),
-                    new EmptyBorder(8, 12, 8, 12)
+                    BorderFactory.createLineBorder(EstiloUI.COLOR_EXITO, 1, true),
+                    new EmptyBorder(10, 14, 10, 14)
             ));
             lblNotificacion.setForeground(new Color(21, 87, 36));
         } else {
             panelNotificacion.setBackground(new Color(248, 215, 218));
             panelNotificacion.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createLineBorder(new Color(220, 53, 69)),
-                    new EmptyBorder(8, 12, 8, 12)
+                    BorderFactory.createLineBorder(EstiloUI.COLOR_PELIGRO, 1, true),
+                    new EmptyBorder(10, 14, 10, 14)
             ));
             lblNotificacion.setForeground(new Color(114, 28, 36));
         }
@@ -266,7 +317,7 @@ public class VistaAcademica extends JFrame {
         panelNotificacion.revalidate();
         panelNotificacion.repaint();
 
-        timerNotificacion = new Timer(4500, e -> panelNotificacion.setVisible(false));
+        timerNotificacion = new Timer(5000, e -> panelNotificacion.setVisible(false));
         timerNotificacion.setRepeats(false);
         timerNotificacion.start();
     }
@@ -284,7 +335,8 @@ public class VistaAcademica extends JFrame {
                     m.getCodigoMateria(),
                     m.getNombreMateria(),
                     m.getCreditos(),
-                    m.getSemestre()
+                    m.getSemestre(),
+                    m.getCuposDisponibles() + " / " + m.getCupoMaximo()
                 });
             }
 
@@ -306,16 +358,52 @@ public class VistaAcademica extends JFrame {
                 });
             }
 
+            cargarBoletaCalificaciones();
             actualizarEstadoBotonCancelar();
         } catch (Exception e) {
-            mostrarToast("Error al cargar los datos académicos: " + e.getMessage(), false);
+            mostrarToast("No se pudieron cargar los datos académicos: " + e.getMessage(), false);
+        }
+    }
+
+    private void cargarBoletaCalificaciones() {
+        modeloNotas.setRowCount(0);
+        try {
+            List<EstudianteCalificacionDTO> notas = calificacionDAO.listarCalificacionesPorEstudiante(codigoEstudiantil);
+            BigDecimal suma = BigDecimal.ZERO;
+            int conNota = 0;
+
+            for (EstudianteCalificacionDTO dto : notas) {
+                if (dto.getNotaFinal() != null) {
+                    suma = suma.add(dto.getNotaFinal());
+                    conNota++;
+                }
+                modeloNotas.addRow(new Object[]{
+                        dto.getIdMatricula(),
+                        dto.getCodigoEstudiante(),
+                        dto.getNombreEstudiante(),
+                        dto.getNota1() != null ? dto.getNota1() : "—",
+                        dto.getNota2() != null ? dto.getNota2() : "—",
+                        dto.getNotaFinal() != null ? dto.getNotaFinal() : "—",
+                        dto.getEstadoMatricula() != null ? dto.getEstadoMatricula() : "INSCRITA",
+                        dto.getObservaciones() != null ? dto.getObservaciones() : ""
+                });
+            }
+
+            if (conNota > 0) {
+                BigDecimal prom = suma.divide(BigDecimal.valueOf(conNota), 2, RoundingMode.HALF_UP);
+                lblPromedioGeneral.setText("Promedio general acumulado (" + conNota + " asignaturas calificadas): " + prom);
+            } else {
+                lblPromedioGeneral.setText("Promedio general acumulado: Sin calificaciones registradas aún");
+            }
+        } catch (java.sql.SQLException e) {
+            lblPromedioGeneral.setText("No se pudo consultar el historial de notas: " + ErrorMensajeUtil.traducirSQLException(e));
         }
     }
 
     private void accionMatricularAsignatura() {
         int fila = tablaOferta.getSelectedRow();
         if (fila < 0 || fila >= ofertaActual.size()) {
-            mostrarToast("Selecciona una asignatura de la Oferta Académica para matricular.", false);
+            mostrarToast("Seleccione una asignatura de la tabla 'Oferta Académica Disponible' antes de matricular.", false);
             return;
         }
 
@@ -328,21 +416,24 @@ public class VistaAcademica extends JFrame {
             mostrarToast("Asignatura '" + materiaSeleccionada.getNombreMateria()
                     + "' matriculada con éxito (" + nuevoId + ").", true);
         } else {
-            mostrarToast("No se pudo matricular '" + materiaSeleccionada.getNombreMateria()
-                    + "'. Verifica si ya está inscrita o si cumple requisitos/cupo.", false);
+            String detalle = controlador.getUltimoError();
+            if (detalle == null || detalle.isBlank()) {
+                detalle = "No se pudo completar la matrícula en '" + materiaSeleccionada.getNombreMateria() + "'.";
+            }
+            mostrarToast(detalle, false);
         }
     }
 
     private void accionCancelarMatricula() {
         int fila = tablaInscritas.getSelectedRow();
         if (fila < 0 || fila >= inscritasActuales.size()) {
-            mostrarToast("Selecciona una matrícula en 'Mis Asignaturas Inscritas' para cancelar.", false);
+            mostrarToast("Seleccione una matrícula en la pestaña 'Mis Asignaturas Inscritas' para cancelar.", false);
             return;
         }
 
         Matricula seleccionada = inscritasActuales.get(fila);
         if (seleccionada.getEstado() == EstadoMatricula.CANCELADA) {
-            mostrarToast("La matrícula " + seleccionada.getIdMatricula() + " ya está CANCELADA.", false);
+            mostrarToast("La matrícula " + seleccionada.getIdMatricula() + " ya se encuentra CANCELADA.", false);
             return;
         }
 
@@ -368,8 +459,11 @@ public class VistaAcademica extends JFrame {
             cargarDatos();
             mostrarToast("Matrícula " + seleccionada.getIdMatricula() + " cancelada con éxito.", true);
         } else {
-            mostrarToast("No se pudo cancelar la matrícula " + seleccionada.getIdMatricula()
-                    + " (revisa que no tenga notas registradas).", false);
+            String detalle = controlador.getUltimoError();
+            if (detalle == null || detalle.isBlank()) {
+                detalle = "No se pudo cancelar la matrícula " + seleccionada.getIdMatricula() + ".";
+            }
+            mostrarToast(detalle, false);
         }
     }
 

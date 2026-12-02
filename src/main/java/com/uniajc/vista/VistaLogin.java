@@ -187,8 +187,14 @@ public class VistaLogin extends JFrame {
         String correo = txtCorreo.getText().trim();
         String pass = new String(txtContrasena.getPassword());
 
-        if (correo.isEmpty() || pass.isEmpty()) {
-            mostrarError("Por favor ingrese correo y contraseña");
+        if (correo.isEmpty()) {
+            mostrarError("Por favor ingrese su correo institucional.");
+            txtCorreo.requestFocus();
+            return;
+        }
+        if (pass.isEmpty()) {
+            mostrarError("Por favor ingrese su contraseña.");
+            txtContrasena.requestFocus();
             return;
         }
 
@@ -203,12 +209,11 @@ public class VistaLogin extends JFrame {
                     mostrarExito("¡Bienvenido " + usuario.getNombre() + "!");
                     abrirDashboardSegunRol(usuario);
                 } else {
-                    Usuario existe = usuarioDAO.buscarPorCorreo(correo);
-                    if (existe != null && existe.getEstado() != com.uniajc.modelo.enums.EstadoUsuario.ACTIVO) {
-                        mostrarError("Acceso denegado: El usuario se encuentra " + existe.getEstado());
-                    } else {
-                        mostrarError("Credenciales inválidas o correo no registrado");
+                    String detalleError = controladorLogin.getUltimoError();
+                    if (detalleError == null || detalleError.isBlank()) {
+                        detalleError = "No fue posible validar tus credenciales.";
                     }
+                    mostrarError("<html><div style='text-align:center;width:300px;'>" + detalleError + "</div></html>");
                 }
             } finally {
                 btnIngresar.setEnabled(true);
@@ -219,7 +224,7 @@ public class VistaLogin extends JFrame {
 
     private void abrirDashboardSegunRol(Usuario usuario) {
         if (usuario.getRol() == null) {
-            JOptionPane.showMessageDialog(this, "El usuario no tiene un rol asignado.");
+            JOptionPane.showMessageDialog(this, "Tu cuenta no tiene un rol asignado. Contacta al administrador.", "Error de Perfil", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -233,7 +238,7 @@ public class VistaLogin extends JFrame {
                 dispose();
                 break;
             case PROFESOR:
-                new VistaProfesorDashboard().setVisible(true);
+                new VistaProfesorDashboard(usuario).mostrarVentana();
                 dispose();
                 break;
         }

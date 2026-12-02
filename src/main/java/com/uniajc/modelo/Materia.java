@@ -5,6 +5,9 @@ public class Materia {
     private String nombreMateria;
     private int creditos;
     private int semestre;
+    private String profesorId;
+    private int cupoMaximo = 30;
+    private int cuposDisponibles = 30;
 
     public Materia() {}
 
@@ -26,4 +29,13 @@ public class Materia {
 
     public int getSemestre() { return semestre; }
     public void setSemestre(int semestre) { this.semestre = semestre; }
+
+    public String getProfesorId() { return profesorId; }
+    public void setProfesorId(String profesorId) { this.profesorId = profesorId; }
+
+    public int getCupoMaximo() { return cupoMaximo; }
+    public void setCupoMaximo(int cupoMaximo) { this.cupoMaximo = cupoMaximo; }
+
+    public int getCuposDisponibles() { return cuposDisponibles; }
+    public void setCuposDisponibles(int cuposDisponibles) { this.cuposDisponibles = cuposDisponibles; }
 }

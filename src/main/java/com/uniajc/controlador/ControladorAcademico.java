@@ -5,7 +5,6 @@ import java.util.Objects;
 
 import com.uniajc.dao.IMateriaDAO;
 import com.uniajc.dao.IMatriculaDAO;
-import com.uniajc.dao.MatriculaDAOImpl;
 import com.uniajc.modelo.EstadoMatricula;
 import com.uniajc.modelo.Materia;
 import com.uniajc.modelo.Matricula;
@@ -16,17 +15,24 @@ public class ControladorAcademico {
 
     private final IMateriaDAO materiaDAO;
     private final IMatriculaDAO matriculaDAO;
+    private String ultimoError;
 
     public ControladorAcademico(IMateriaDAO materiaDAO, IMatriculaDAO matriculaDAO) {
         this.materiaDAO = Objects.requireNonNull(materiaDAO, "El DAO de materia no puede ser nulo.");
         this.matriculaDAO = Objects.requireNonNull(matriculaDAO, "El DAO de matrícula no puede ser nulo.");
     }
 
+    public String getUltimoError() {
+        return ultimoError;
+    }
+
     public boolean matricularMateria(String idMatricula, String codigoEstudiantil, Materia materia) {
+        ultimoError = null;
         if (idMatricula == null || idMatricula.isBlank()
                 || codigoEstudiantil == null || codigoEstudiantil.isBlank()
                 || materia == null || materia.getCodigoMateria() == null || materia.getCodigoMateria().isBlank()) {
-            System.out.println("Error: Datos de matrícula o materia incompletos.");
+            ultimoError = "Datos de matrícula, estudiante o materia incompletos.";
+            System.out.println("Error: " + ultimoError);
             return false;
         }
 
@@ -38,6 +44,7 @@ public class ControladorAcademico {
             if (m.getMateria() != null
                     && codigoMateria.equalsIgnoreCase(m.getMateria().getCodigoMateria())
                     && m.getEstado() == EstadoMatricula.INSCRITA) {
+                ultimoError = "Ya estás matriculado en '" + materia.getNombreMateria() + "' (" + codigoMateria + ").";
                 System.out.println("Error: El estudiante ya está matriculado en esta materia.");
                 return false;
             }
@@ -45,58 +52,60 @@ public class ControladorAcademico {
 
         // 2. Validar prerrequisitos si aplica
         if (!cumplePrerrequisitos(codigoEstudiantil.trim(), materia, matriculasEstudiante)) {
-            System.out.println("Error: El estudiante no cumple con los prerrequisitos de " + codigoMateria + ".");
+            ultimoError = "No cumples con los prerrequisitos requeridos para cursar " + codigoMateria + ".";
+            System.out.println("Error: " + ultimoError);
             return false;
         }
 
         // 3. Validar cupo disponible
         if (!tieneCupoDisponible(materia)) {
-            System.out.println("Error: No hay cupos disponibles en la materia " + codigoMateria + ".");
+            ultimoError = "No hay cupos disponibles en la asignatura " + codigoMateria + ".";
+            System.out.println("Error: " + ultimoError);
             return false;
         }
 
-        // 4. Registrar matrícula (usando SP si el DAO es MatriculaDAOImpl)
+        // 4. Registrar matrícula a través de la interfaz DAO
         Matricula nuevaMatricula = new Matricula(idMatricula.trim(), codigoEstudiantil.trim(), materia);
-        if (matriculaDAO instanceof MatriculaDAOImpl daoImpl) {
-            try {
-                return daoImpl.inscribirConSP(nuevaMatricula);
-            } catch (RuntimeException e) {
-                System.out.println("Error al matricular: " + e.getMessage());
-                return false;
-            }
+        boolean ok = matriculaDAO.guardar(nuevaMatricula);
+        if (!ok) {
+            String detalleDao = matriculaDAO.getUltimoError();
+            ultimoError = (detalleDao != null && !detalleDao.isBlank())
+                    ? detalleDao
+                    : "No se pudo guardar la matrícula en la base de datos.";
         }
-
-        return matriculaDAO.guardar(nuevaMatricula);
+        return ok;
     }
 
     public boolean cancelarMatricula(String idMatricula) {
+        ultimoError = null;
         if (idMatricula == null || idMatricula.isBlank()) {
-            System.out.println("Error: El ID de matrícula es obligatorio para cancelar.");
+            ultimoError = "El ID de matrícula es obligatorio para cancelar.";
+            System.out.println("Error: " + ultimoError);
             return false;
         }
 
         String idLimpio = idMatricula.trim();
         Matricula actual = matriculaDAO.buscarPorId(idLimpio);
         if (actual == null) {
-            System.out.println("Error: No se encontró la matrícula con ID " + idLimpio + ".");
+            ultimoError = "No se encontró ninguna matrícula con el código " + idLimpio + ".";
+            System.out.println("Error: " + ultimoError);
             return false;
         }
 
         if (actual.getEstado() == EstadoMatricula.CANCELADA) {
+            ultimoError = "La matrícula " + idLimpio + " ya se encuentra en estado CANCELADA.";
             System.out.println("Error: La matrícula " + idLimpio + " ya está cancelada.");
             return false;
         }
 
-        if (matriculaDAO instanceof MatriculaDAOImpl daoImpl) {
-            try {
-                return daoImpl.cancelarMatriculaConSP(idLimpio);
-            } catch (RuntimeException e) {
-                System.out.println("Error al cancelar matrícula: " + e.getMessage());
-                return false;
-            }
+        boolean ok = matriculaDAO.actualizarEstado(idLimpio, EstadoMatricula.CANCELADA);
+        if (!ok) {
+            String detalleDao = matriculaDAO.getUltimoError();
+            ultimoError = (detalleDao != null && !detalleDao.isBlank())
+                    ? detalleDao
+                    : "No se pudo actualizar el estado de la matrícula en la base de datos.";
         }
-
-        return matriculaDAO.actualizarEstado(idLimpio, EstadoMatricula.CANCELADA);
+        return ok;
     }
 
     public List<Materia> obtenerTodasLasMaterias() {
