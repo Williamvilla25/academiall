@@ -1,5 +1,39 @@
 package com.uniajc.vista;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.GridLayout;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
+import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicTabbedPaneUI;
+import javax.swing.table.DefaultTableModel;
+
 import com.uniajc.dao.IMateriaDAO;
 import com.uniajc.dao.IUsuarioDAO;
 import com.uniajc.dao.MateriaDAOImpl;
@@ -12,15 +46,6 @@ import com.uniajc.modelo.ReporteGlobalDTO;
 import com.uniajc.modelo.Usuario;
 import com.uniajc.modelo.enums.EstadoUsuario;
 import com.uniajc.modelo.enums.RolUsuario;
-
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import java.util.ArrayList;
-import java.util.List;
 
 public class VistaAdminDashboard extends JFrame {
     private final IUsuarioDAO usuarioDAO;
@@ -80,12 +105,64 @@ public class VistaAdminDashboard extends JFrame {
 
         JTabbedPane pestanas = new JTabbedPane();
         pestanas.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        pestanas.setBackground(Color.WHITE);
+        pestanas.setBackground(EstiloUI.COLOR_FONDO);
+        pestanas.setForeground(EstiloUI.COLOR_TEXTO);
+        pestanas.setOpaque(true);
+        pestanas.setUI(new BasicTabbedPaneUI() {
+            @Override
+            protected void installDefaults() {
+                super.installDefaults();
+                highlight = EstiloUI.COLOR_PRIMARIO;
+                lightHighlight = EstiloUI.COLOR_PRIMARIO;
+                shadow = EstiloUI.COLOR_FONDO;
+                darkShadow = EstiloUI.COLOR_FONDO;
+                focus = EstiloUI.COLOR_PRIMARIO;
+            }
+
+            @Override
+            protected void paintTabBackground(Graphics g, int tabPlacement, int tabIndex,
+                                            int x, int y, int w, int h, boolean isSelected) {
+                g.setColor(isSelected ? EstiloUI.COLOR_PRIMARIO : EstiloUI.COLOR_PRIMARIO_DARK);
+                g.fillRect(x, y, w, h);
+            }
+
+            @Override
+            protected void paintTabBorder(Graphics g, int tabPlacement, int tabIndex,
+                                        int x, int y, int w, int h, boolean isSelected) {
+                g.setColor(isSelected ? EstiloUI.COLOR_TEXTO : EstiloUI.COLOR_BORDE);
+                g.drawRect(x, y, w - 1, h - 1);
+            }
+
+            @Override
+            protected void paintContentBorder(Graphics g, int tabPlacement, int selectedIndex) {
+                int width = tabPane.getWidth();
+                int height = tabPane.getHeight();
+                int tabAreaHeight = calculateTabAreaHeight(tabPlacement, runCount, maxTabHeight);
+                g.setColor(EstiloUI.COLOR_BORDE);
+                g.drawRect(0, tabAreaHeight, width - 1, height - tabAreaHeight - 1);
+            }
+        });
         pestanas.addTab("Gestión de Usuarios", crearPanelUsuarios());
         pestanas.addTab("Materias y Asignación Docente", crearPanelMaterias());
+        pestanas.addChangeListener(e -> actualizarColoresPestanas(pestanas));
+        actualizarColoresPestanas(pestanas);
         panelContenedor.add(pestanas, BorderLayout.CENTER);
 
         add(panelContenedor);
+    }
+
+    private void actualizarColoresPestanas(JTabbedPane pestanas) {
+        int seleccionada = pestanas.getSelectedIndex();
+        for (int i = 0; i < pestanas.getTabCount(); i++) {
+            if (i == seleccionada) {
+                pestanas.setBackgroundAt(i, EstiloUI.COLOR_PRIMARIO);
+                pestanas.setForegroundAt(i, EstiloUI.COLOR_TEXTO);
+            } else {
+                pestanas.setBackgroundAt(i, EstiloUI.COLOR_PRIMARIO_DARK);
+                pestanas.setForegroundAt(i, EstiloUI.COLOR_MUTED);
+            }
+        }
+        pestanas.repaint();
     }
 
     private Component crearPanelUsuarios() {
@@ -115,7 +192,10 @@ public class VistaAdminDashboard extends JFrame {
         };
         tablaMaterias = new JTable(modeloMaterias);
         EstiloUI.estilizarTabla(tablaMaterias, -1);
-        cardTabla.add(new JScrollPane(tablaMaterias), BorderLayout.CENTER);
+
+        JScrollPane scrollMat = new JScrollPane(tablaMaterias);
+        scrollMat.getViewport().setBackground(EstiloUI.COLOR_CARD);
+        cardTabla.add(scrollMat, BorderLayout.CENTER);
 
         JPanel barraAcciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         barraAcciones.setBackground(EstiloUI.COLOR_FONDO);
@@ -148,11 +228,11 @@ public class VistaAdminDashboard extends JFrame {
         lblKpiProfes = new JLabel("0", SwingConstants.CENTER);
         lblKpiEstudiantes = new JLabel("0", SwingConstants.CENTER);
 
-        panelKpi.add(crearTarjetaKpi("TOTAL USUARIOS", lblKpiTotal, new Color(30, 41, 59)));
+        panelKpi.add(crearTarjetaKpi("TOTAL USUARIOS", lblKpiTotal, EstiloUI.COLOR_TEXTO));
         panelKpi.add(crearTarjetaKpi("ACTIVOS EN BD", lblKpiActivos, EstiloUI.COLOR_EXITO));
-        panelKpi.add(crearTarjetaKpi("ADMINISTRADORES", lblKpiAdmins, new Color(99, 102, 241)));
-        panelKpi.add(crearTarjetaKpi("PROFESORES", lblKpiProfes, new Color(245, 158, 11)));
-        panelKpi.add(crearTarjetaKpi("ESTUDIANTES", lblKpiEstudiantes, new Color(14, 165, 233)));
+        panelKpi.add(crearTarjetaKpi("ADMINISTRADORES", lblKpiAdmins, EstiloUI.COLOR_MUTED));
+        panelKpi.add(crearTarjetaKpi("PROFESORES", lblKpiProfes, EstiloUI.COLOR_TEXTO));
+        panelKpi.add(crearTarjetaKpi("ESTUDIANTES", lblKpiEstudiantes, EstiloUI.COLOR_MUTED));
 
         return panelKpi;
     }
@@ -173,7 +253,7 @@ public class VistaAdminDashboard extends JFrame {
 
     private Component crearBarraBusqueda() {
         JPanel barra = new JPanel(new BorderLayout(8, 8));
-        barra.setBackground(Color.WHITE);
+        barra.setBackground(EstiloUI.COLOR_CARD);
 
         JLabel lblBuscar = new JLabel("Buscar usuario:");
         lblBuscar.setFont(new Font("Segoe UI", Font.BOLD, 12));
@@ -210,7 +290,10 @@ public class VistaAdminDashboard extends JFrame {
 
         tablaUsuarios = new JTable(modeloTabla);
         EstiloUI.estilizarTabla(tablaUsuarios, 5);
-        return new JScrollPane(tablaUsuarios);
+
+        JScrollPane scrollUsu = new JScrollPane(tablaUsuarios);
+        scrollUsu.getViewport().setBackground(EstiloUI.COLOR_CARD);
+        return scrollUsu;
     }
 
     private Component crearPanelAccionesUsuarios() {
@@ -226,13 +309,8 @@ public class VistaAdminDashboard extends JFrame {
         JButton btnCambiarEstado = EstiloUI.crearBotonSecundario("Cambiar Estado (SP)");
         btnCambiarEstado.addActionListener(e -> cambiarEstadoSeleccionado());
 
-        JButton btnReporteSP = new JButton("Métricas Avanzadas (SP)");
+        JButton btnReporteSP = EstiloUI.crearBotonSecundario("Métricas Avanzadas (SP)");
         btnReporteSP.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        btnReporteSP.setBackground(EstiloUI.COLOR_PRIMARIO_SUAVE);
-        btnReporteSP.setForeground(EstiloUI.COLOR_PRIMARIO_DARK);
-        btnReporteSP.setFocusPainted(false);
-        btnReporteSP.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnReporteSP.setBorder(new EmptyBorder(8, 14, 8, 14));
         btnReporteSP.addActionListener(e -> desplegarReportesGlobales());
 
         JButton btnNuevo = EstiloUI.crearBotonPrimario("+ Crear Usuario (SP)");
@@ -249,10 +327,9 @@ public class VistaAdminDashboard extends JFrame {
     public void cargarDatos() {
         listaCompleta = usuarioDAO.listarTodos();
         if (usuarioDAO instanceof UsuarioDAOImpl impl && impl.getUltimoError() != null) {
-            JOptionPane.showMessageDialog(this,
-                    "Error al consultar la lista de usuarios:\n" + impl.getUltimoError(),
+            EstiloUI.mostrarAviso(this,
                     "Error de Conexión",
-                    JOptionPane.ERROR_MESSAGE);
+                    "Error al consultar la lista de usuarios:\n" + impl.getUltimoError());
         }
         filtrarTabla(txtFiltro != null ? txtFiltro.getText().trim() : "");
         actualizarKpis();
@@ -266,10 +343,9 @@ public class VistaAdminDashboard extends JFrame {
         modeloMaterias.setRowCount(0);
         listaMaterias = materiaDAO.listarTodas();
         if (materiaDAO.getUltimoError() != null) {
-            JOptionPane.showMessageDialog(this,
-                    "No se pudieron cargar las materias:\n" + materiaDAO.getUltimoError(),
+            EstiloUI.mostrarAviso(this,
                     "Error al Cargar Materias",
-                    JOptionPane.ERROR_MESSAGE);
+                    "No se pudieron cargar las materias:\n" + materiaDAO.getUltimoError());
             return;
         }
         for (Materia m : listaMaterias) {
@@ -322,7 +398,7 @@ public class VistaAdminDashboard extends JFrame {
     private void cambiarEstadoSeleccionado() {
         int fila = tablaUsuarios.getSelectedRow();
         if (fila == -1) {
-            JOptionPane.showMessageDialog(this, "Seleccione un usuario de la tabla antes de cambiar su estado.", "Selección Requerida", JOptionPane.WARNING_MESSAGE);
+            EstiloUI.mostrarAviso(this, "Selección Requerida", "Seleccione un usuario de la tabla antes de cambiar su estado.");
             return;
         }
 
@@ -343,14 +419,14 @@ public class VistaAdminDashboard extends JFrame {
         if (nuevoEstado != null && nuevoEstado != estadoActual) {
             boolean exito = usuarioDAO.actualizarEstado(id, nuevoEstado);
             if (exito) {
-                JOptionPane.showMessageDialog(this, "Estado actualizado con éxito.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                EstiloUI.mostrarAviso(this, "Éxito", "Estado actualizado con éxito.");
                 cargarDatos();
             } else {
                 String errorMsg = "No se pudo actualizar el estado del usuario.";
                 if (usuarioDAO instanceof UsuarioDAOImpl impl && impl.getUltimoError() != null) {
                     errorMsg += "\n\nMotivo: " + impl.getUltimoError();
                 }
-                JOptionPane.showMessageDialog(this, errorMsg, "Restricción de Seguridad", JOptionPane.ERROR_MESSAGE);
+                EstiloUI.mostrarAviso(this, "Restricción de Seguridad", errorMsg);
             }
         }
     }
@@ -358,13 +434,13 @@ public class VistaAdminDashboard extends JFrame {
     private void abrirDialogoEditarUsuario() {
         int fila = tablaUsuarios.getSelectedRow();
         if (fila == -1) {
-            JOptionPane.showMessageDialog(this, "Seleccione un usuario de la tabla para editar.", "Selección Requerida", JOptionPane.WARNING_MESSAGE);
+            EstiloUI.mostrarAviso(this, "Selección Requerida", "Seleccione un usuario de la tabla para editar.");
             return;
         }
         String id = (String) modeloTabla.getValueAt(fila, 0);
         Usuario usuario = usuarioDAO.buscarPorId(id);
         if (usuario == null) {
-            JOptionPane.showMessageDialog(this, "No se encontró el usuario '" + id + "' en la base de datos.", "Usuario No Encontrado", JOptionPane.ERROR_MESSAGE);
+            EstiloUI.mostrarAviso(this, "Usuario No Encontrado", "No se encontró el usuario '" + id + "' en la base de datos.");
             return;
         }
         abrirDialogoUsuario(usuario);
@@ -376,8 +452,10 @@ public class VistaAdminDashboard extends JFrame {
         dialog.setSize(490, 540);
         dialog.setLocationRelativeTo(this);
         dialog.setLayout(new BorderLayout(10, 10));
+        dialog.getContentPane().setBackground(EstiloUI.COLOR_FONDO);
 
         JPanel panelCampos = new JPanel(new GridLayout(10, 2, 8, 8));
+        panelCampos.setBackground(EstiloUI.COLOR_CARD);
         panelCampos.setBorder(new EmptyBorder(16, 20, 10, 20));
 
         JTextField txtId = EstiloUI.crearCampoTexto();
@@ -386,13 +464,23 @@ public class VistaAdminDashboard extends JFrame {
         JTextField txtCorreo = EstiloUI.crearCampoTexto();
         JTextField txtTelefono = EstiloUI.crearCampoTexto();
         JPasswordField txtPass = new JPasswordField();
-        JComboBox<RolUsuario> cbRol = new JComboBox<>(RolUsuario.values());
+        txtPass.setBackground(EstiloUI.COLOR_FONDO);
+        txtPass.setForeground(EstiloUI.COLOR_TEXTO);
+        txtPass.setCaretColor(EstiloUI.COLOR_TEXTO);
+        txtPass.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(EstiloUI.COLOR_BORDE, 1, true),
+                new EmptyBorder(5, 8, 5, 8)
+        ));
 
-        JLabel lblDinamico1 = new JLabel("Nivel Acceso:");
+        JComboBox<RolUsuario> cbRol = new JComboBox<>(RolUsuario.values());
+        cbRol.setBackground(EstiloUI.COLOR_FONDO);
+        cbRol.setForeground(EstiloUI.COLOR_TEXTO);
+
+        JLabel lblDinamico1 = crearEtiquetaDialogo("Nivel Acceso:");
         JTextField txtDinamico1 = EstiloUI.crearCampoTexto();
-        JLabel lblDinamico2 = new JLabel("Departamento:");
+        JLabel lblDinamico2 = crearEtiquetaDialogo("Departamento:");
         JTextField txtDinamico2 = EstiloUI.crearCampoTexto();
-        JLabel lblSemestre = new JLabel("Semestre Actual:");
+        JLabel lblSemestre = crearEtiquetaDialogo("Semestre Actual:");
         JSpinner spSemestre = new JSpinner(new SpinnerNumberModel(1, 1, 12, 1));
 
         if (esEdicion) {
@@ -433,13 +521,13 @@ public class VistaAdminDashboard extends JFrame {
             spSemestre.setEnabled(false);
         }
 
-        panelCampos.add(new JLabel("ID Usuario (*):")); panelCampos.add(txtId);
-        panelCampos.add(new JLabel("Nombre (*):")); panelCampos.add(txtNombre);
-        panelCampos.add(new JLabel("Apellido (*):")); panelCampos.add(txtApellido);
-        panelCampos.add(new JLabel("Correo Institucional (*):")); panelCampos.add(txtCorreo);
-        panelCampos.add(new JLabel("Teléfono:")); panelCampos.add(txtTelefono);
-        panelCampos.add(new JLabel("Contraseña (*):")); panelCampos.add(txtPass);
-        panelCampos.add(new JLabel("Rol Asignado (*):")); panelCampos.add(cbRol);
+        panelCampos.add(crearEtiquetaDialogo("ID Usuario (*):")); panelCampos.add(txtId);
+        panelCampos.add(crearEtiquetaDialogo("Nombre (*):")); panelCampos.add(txtNombre);
+        panelCampos.add(crearEtiquetaDialogo("Apellido (*):")); panelCampos.add(txtApellido);
+        panelCampos.add(crearEtiquetaDialogo("Correo Institucional (*):")); panelCampos.add(txtCorreo);
+        panelCampos.add(crearEtiquetaDialogo("Teléfono:")); panelCampos.add(txtTelefono);
+        panelCampos.add(crearEtiquetaDialogo("Contraseña (*):")); panelCampos.add(txtPass);
+        panelCampos.add(crearEtiquetaDialogo("Rol Asignado (*):")); panelCampos.add(cbRol);
         panelCampos.add(lblDinamico1); panelCampos.add(txtDinamico1);
         panelCampos.add(lblDinamico2); panelCampos.add(txtDinamico2);
         panelCampos.add(lblSemestre); panelCampos.add(spSemestre);
@@ -468,6 +556,7 @@ public class VistaAdminDashboard extends JFrame {
         });
 
         JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        panelBotones.setBackground(EstiloUI.COLOR_FONDO);
         JButton btnGuardar = EstiloUI.crearBotonPrimario(esEdicion ? "Guardar Cambios" : "Guardar con SP");
         JButton btnCancelar = EstiloUI.crearBotonSecundario("Cancelar");
 
@@ -489,27 +578,27 @@ public class VistaAdminDashboard extends JFrame {
             RolUsuario rol = (RolUsuario) cbRol.getSelectedItem();
 
             if (id.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "El campo 'ID Usuario' es obligatorio.", "Campo Requerido", JOptionPane.WARNING_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Campo Requerido", "El campo 'ID Usuario' es obligatorio.");
                 txtId.requestFocus();
                 return;
             }
             if (nom.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "El campo 'Nombre' es obligatorio.", "Campo Requerido", JOptionPane.WARNING_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Campo Requerido", "El campo 'Nombre' es obligatorio.");
                 txtNombre.requestFocus();
                 return;
             }
             if (ape.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "El campo 'Apellido' es obligatorio.", "Campo Requerido", JOptionPane.WARNING_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Campo Requerido", "El campo 'Apellido' es obligatorio.");
                 txtApellido.requestFocus();
                 return;
             }
             if (cor.isEmpty() || !cor.contains("@") || !cor.contains(".")) {
-                JOptionPane.showMessageDialog(dialog, "Ingrese un 'Correo Institucional' válido (ejemplo: usuario@academiall.edu.co).", "Correo Inválido", JOptionPane.WARNING_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Correo Inválido", "Ingrese un 'Correo Institucional' válido (ejemplo: usuario@academiall.edu.co).");
                 txtCorreo.requestFocus();
                 return;
             }
             if (pass.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "El campo 'Contraseña' es obligatorio.", "Campo Requerido", JOptionPane.WARNING_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Campo Requerido", "El campo 'Contraseña' es obligatorio.");
                 txtPass.requestFocus();
                 return;
             }
@@ -535,7 +624,7 @@ public class VistaAdminDashboard extends JFrame {
 
             boolean ok = esEdicion ? usuarioDAO.actualizar(usuarioObj) : usuarioDAO.insertar(usuarioObj);
             if (ok) {
-                JOptionPane.showMessageDialog(dialog, esEdicion ? "¡Usuario actualizado correctamente!" : "¡Usuario registrado correctamente con sp_crear_usuario_con_perfil!", "Operación Exitosa", JOptionPane.INFORMATION_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Operación Exitosa", esEdicion ? "¡Usuario actualizado correctamente!" : "¡Usuario registrado correctamente con sp_crear_usuario_con_perfil!");
                 dialog.dispose();
                 cargarDatos();
             } else {
@@ -543,7 +632,7 @@ public class VistaAdminDashboard extends JFrame {
                 if (usuarioDAO instanceof UsuarioDAOImpl impl && impl.getUltimoError() != null) {
                     errorMsg += "\n\nMotivo:\n" + impl.getUltimoError();
                 }
-                JOptionPane.showMessageDialog(dialog, errorMsg, "Error de Persistencia", JOptionPane.ERROR_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Error de Persistencia", errorMsg);
             }
         });
 
@@ -555,8 +644,10 @@ public class VistaAdminDashboard extends JFrame {
         dialog.setSize(440, 320);
         dialog.setLocationRelativeTo(this);
         dialog.setLayout(new BorderLayout(10, 10));
+        dialog.getContentPane().setBackground(EstiloUI.COLOR_FONDO);
 
         JPanel panel = new JPanel(new GridLayout(5, 2, 8, 8));
+        panel.setBackground(EstiloUI.COLOR_CARD);
         panel.setBorder(new EmptyBorder(16, 20, 10, 20));
 
         JTextField txtCodigo = EstiloUI.crearCampoTexto();
@@ -565,6 +656,8 @@ public class VistaAdminDashboard extends JFrame {
         JSpinner spSemestre = new JSpinner(new SpinnerNumberModel(1, 1, 12, 1));
 
         JComboBox<String> cbProfesor = new JComboBox<>();
+        cbProfesor.setBackground(EstiloUI.COLOR_FONDO);
+        cbProfesor.setForeground(EstiloUI.COLOR_TEXTO);
         cbProfesor.addItem("Sin asignar");
         for (Usuario u : listaCompleta) {
             if (u.getRol() == RolUsuario.PROFESOR) {
@@ -572,13 +665,14 @@ public class VistaAdminDashboard extends JFrame {
             }
         }
 
-        panel.add(new JLabel("Código Materia (*):")); panel.add(txtCodigo);
-        panel.add(new JLabel("Nombre Materia (*):")); panel.add(txtNombre);
-        panel.add(new JLabel("Créditos (*):")); panel.add(spCreditos);
-        panel.add(new JLabel("Semestre (*):")); panel.add(spSemestre);
-        panel.add(new JLabel("Profesor Asignado:")); panel.add(cbProfesor);
+        panel.add(crearEtiquetaDialogo("Código Materia (*):")); panel.add(txtCodigo);
+        panel.add(crearEtiquetaDialogo("Nombre Materia (*):")); panel.add(txtNombre);
+        panel.add(crearEtiquetaDialogo("Créditos (*):")); panel.add(spCreditos);
+        panel.add(crearEtiquetaDialogo("Semestre (*):")); panel.add(spSemestre);
+        panel.add(crearEtiquetaDialogo("Profesor Asignado:")); panel.add(cbProfesor);
 
         JPanel botones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        botones.setBackground(EstiloUI.COLOR_FONDO);
         JButton btnGuardar = EstiloUI.crearBotonPrimario("Guardar Materia");
         JButton btnCancelar = EstiloUI.crearBotonSecundario("Cancelar");
         botones.add(btnCancelar);
@@ -592,12 +686,12 @@ public class VistaAdminDashboard extends JFrame {
             String cod = txtCodigo.getText().trim().toUpperCase();
             String nom = txtNombre.getText().trim();
             if (cod.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "El 'Código Materia' es obligatorio.", "Campo Requerido", JOptionPane.WARNING_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Campo Requerido", "El 'Código Materia' es obligatorio.");
                 txtCodigo.requestFocus();
                 return;
             }
             if (nom.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "El 'Nombre Materia' es obligatorio.", "Campo Requerido", JOptionPane.WARNING_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Campo Requerido", "El 'Nombre Materia' es obligatorio.");
                 txtNombre.requestFocus();
                 return;
             }
@@ -609,22 +703,29 @@ public class VistaAdminDashboard extends JFrame {
             }
 
             if (materiaDAO.guardar(m)) {
-                JOptionPane.showMessageDialog(dialog, "Materia registrada correctamente.", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Éxito", "Materia registrada correctamente.");
                 dialog.dispose();
                 cargarMaterias();
             } else {
                 String err = materiaDAO.getUltimoError() != null ? materiaDAO.getUltimoError() : "Error desconocido al guardar la materia.";
-                JOptionPane.showMessageDialog(dialog, "No se pudo guardar la materia:\n" + err, "Error", JOptionPane.ERROR_MESSAGE);
+                EstiloUI.mostrarAviso(dialog, "Error", "No se pudo guardar la materia:\n" + err);
             }
         });
 
         dialog.setVisible(true);
     }
 
+    private JLabel crearEtiquetaDialogo(String texto) {
+        JLabel lbl = new JLabel(texto);
+        lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        lbl.setForeground(EstiloUI.COLOR_TEXTO);
+        return lbl;
+    }
+
     private void asignarProfesorAMateriaSeleccionada() {
         int fila = tablaMaterias.getSelectedRow();
         if (fila < 0 || fila >= listaMaterias.size()) {
-            JOptionPane.showMessageDialog(this, "Seleccione una materia de la tabla antes de asignar un profesor.", "Selección Requerida", JOptionPane.WARNING_MESSAGE);
+            EstiloUI.mostrarAviso(this, "Selección Requerida", "Seleccione una materia de la tabla antes de asignar un profesor.");
             return;
         }
 
@@ -635,7 +736,7 @@ public class VistaAdminDashboard extends JFrame {
             }
         }
         if (opciones.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "No hay usuarios con rol PROFESOR registrados para asignar.", "Sin Docentes", JOptionPane.WARNING_MESSAGE);
+            EstiloUI.mostrarAviso(this, "Sin Docentes", "No hay usuarios con rol PROFESOR registrados para asignar.");
             return;
         }
 
@@ -653,11 +754,11 @@ public class VistaAdminDashboard extends JFrame {
         if (elegido != null) {
             String idProf = elegido.split(" — ")[0].trim();
             if (materiaDAO.asignarProfesor(seleccionada.getCodigoMateria(), idProf)) {
-                JOptionPane.showMessageDialog(this, "Profesor asignado correctamente a " + seleccionada.getCodigoMateria() + ".", "Éxito", JOptionPane.INFORMATION_MESSAGE);
+                EstiloUI.mostrarAviso(this, "Éxito", "Profesor asignado correctamente a " + seleccionada.getCodigoMateria() + ".");
                 cargarMaterias();
             } else {
                 String err = materiaDAO.getUltimoError() != null ? materiaDAO.getUltimoError() : "No se pudo asignar el profesor.";
-                JOptionPane.showMessageDialog(this, err, "Error al Asignar Profesor", JOptionPane.ERROR_MESSAGE);
+                EstiloUI.mostrarAviso(this, "Error al Asignar Profesor", err);
             }
         }
     }
@@ -670,14 +771,14 @@ public class VistaAdminDashboard extends JFrame {
                 Total de Usuarios Registrados: %d
                 
                 Distribución por Estado:
-                  • Activos:    %d
-                  • Inactivos:  %d
-                  • Bloqueados: %d
+- Activos:    %d
+- Inactivos:  %d
+- Bloqueados: %d
                 
                 Distribución por Rol Institucional:
-                  • Administradores: %d
-                  • Docentes / Profesores: %d
-                  • Estudiantes Matriculados: %d
+- Administradores: %d
+- Docentes / Profesores: %d
+- Estudiantes Matriculados: %d
                 ------------------------------------------------------------
                 Origen: PostgreSQL (Neon Tech)
                 """,
@@ -690,7 +791,7 @@ public class VistaAdminDashboard extends JFrame {
                 rep.getTotalEstudiantes()
         );
 
-        JOptionPane.showMessageDialog(this, reporte, "Métricas Consolidadas del Sistema", JOptionPane.INFORMATION_MESSAGE);
+        EstiloUI.mostrarAviso(this, "Métricas Consolidadas del Sistema", reporte);
     }
 
     public void mostrarPanelAdmin() {

@@ -1,5 +1,35 @@
 package com.uniajc.vista;
 
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.GridLayout;
+import java.awt.Rectangle;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ListCellRenderer;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicComboBoxUI;
+import javax.swing.table.DefaultTableModel;
+
 import com.uniajc.controlador.ControladorNotas;
 import com.uniajc.dao.IMateriaDAO;
 import com.uniajc.dao.MateriaDAOImpl;
@@ -9,17 +39,6 @@ import com.uniajc.modelo.Profesor;
 import com.uniajc.modelo.ResumenCursoDTO;
 import com.uniajc.modelo.Usuario;
 import com.uniajc.util.ErrorMensajeUtil;
-
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import java.math.BigDecimal;
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
 
 public class VistaProfesorDashboard extends JFrame {
     private final Usuario usuarioActual;
@@ -85,11 +104,48 @@ public class VistaProfesorDashboard extends JFrame {
 
         cbMaterias = new JComboBox<>();
         cbMaterias.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        cbMaterias.setBackground(Color.WHITE);
+        cbMaterias.setBackground(EstiloUI.COLOR_FONDO);
+        cbMaterias.setForeground(EstiloUI.COLOR_TEXTO);
+        cbMaterias.setRenderer(new ListCellRenderer<String>() {
+            @Override
+            public Component getListCellRendererComponent(JList<? extends String> list, String value,
+                                                          int index, boolean isSelected, boolean cellHasFocus) {
+                JLabel item = new JLabel(value != null ? value : "");
+                item.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+                item.setOpaque(true);
+                item.setBorder(new EmptyBorder(4, 8, 4, 8));
+                if (isSelected) {
+                    item.setBackground(EstiloUI.COLOR_PRIMARIO);
+                    item.setForeground(EstiloUI.COLOR_FONDO);
+                } else {
+                    item.setBackground(EstiloUI.COLOR_CARD);
+                    item.setForeground(EstiloUI.COLOR_TEXTO);
+                }
+                return item;
+            }
+        });
+        cbMaterias.setUI(new BasicComboBoxUI() {
+            @Override
+            protected JButton createArrowButton() {
+                JButton flecha = new JButton("▼");
+                flecha.setFont(new Font("Segoe UI", Font.BOLD, 10));
+                flecha.setBackground(EstiloUI.COLOR_PRIMARIO_DARK);
+                flecha.setForeground(EstiloUI.COLOR_TEXTO);
+                flecha.setFocusPainted(false);
+                flecha.setBorder(new EmptyBorder(0, 8, 0, 8));
+                return flecha;
+            }
+
+            @Override
+            public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
+                g.setColor(EstiloUI.COLOR_FONDO);
+                g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+            }
+        });
         cbMaterias.addActionListener(e -> cargarEstudiantesDelCurso());
 
         JPanel panelFiltroAcciones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        panelFiltroAcciones.setBackground(Color.WHITE);
+        panelFiltroAcciones.setBackground(EstiloUI.COLOR_CARD);
         JButton btnRefrescar = EstiloUI.crearBotonSecundario("Actualizar Lista");
         btnRefrescar.addActionListener(e -> cargarEstudiantesDelCurso());
         btnResumen = EstiloUI.crearBotonSecundario("Estadísticas del Curso");
@@ -104,7 +160,7 @@ public class VistaProfesorDashboard extends JFrame {
 
         panelContenedor.add(panelNorte, BorderLayout.NORTH);
 
-        // 2. Tabla de Estudiantes dentro de card blanca
+        // 2. Tabla de Estudiantes dentro de card
         JPanel panelTablaCard = EstiloUI.crearCard(new BorderLayout(8, 8), 14);
         String[] columnas = {"ID Matrícula", "Código Est.", "Estudiante", "Parcial 1", "Parcial 2", "Promedio", "Estado", "Observaciones"};
         modeloTabla = new DefaultTableModel(columnas, 0) {
@@ -122,14 +178,16 @@ public class VistaProfesorDashboard extends JFrame {
             }
         });
 
-        panelTablaCard.add(new JScrollPane(tablaEstudiantes), BorderLayout.CENTER);
+        JScrollPane scrollEst = new JScrollPane(tablaEstudiantes);
+        scrollEst.getViewport().setBackground(EstiloUI.COLOR_CARD);
+        panelTablaCard.add(scrollEst, BorderLayout.CENTER);
         panelContenedor.add(panelTablaCard, BorderLayout.CENTER);
 
-        // 3. Formulario Inferior dentro de card blanca
+        // 3. Formulario Inferior dentro de card
         JPanel panelFormularioCard = EstiloUI.crearCard(new BorderLayout(10, 10), 14);
 
         JPanel headerForm = new JPanel(new BorderLayout());
-        headerForm.setBackground(Color.WHITE);
+        headerForm.setBackground(EstiloUI.COLOR_CARD);
 
         JLabel lblSubtituloForm = new JLabel("Digitar Calificaciones (Rango permitido: 0.0 - 5.0)");
         lblSubtituloForm.setFont(new Font("Segoe UI", Font.BOLD, 13));
@@ -144,7 +202,7 @@ public class VistaProfesorDashboard extends JFrame {
         panelFormularioCard.add(headerForm, BorderLayout.NORTH);
 
         JPanel gridCampos = new JPanel(new GridLayout(2, 4, 12, 10));
-        gridCampos.setBackground(Color.WHITE);
+        gridCampos.setBackground(EstiloUI.COLOR_CARD);
 
         txtNota1 = EstiloUI.crearCampoTexto();
         txtNota2 = EstiloUI.crearCampoTexto();
@@ -166,7 +224,7 @@ public class VistaProfesorDashboard extends JFrame {
         btnLimpiar = EstiloUI.crearBotonSecundario("Limpiar");
 
         JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        panelBotones.setBackground(Color.WHITE);
+        panelBotones.setBackground(EstiloUI.COLOR_CARD);
         panelBotones.add(btnLimpiar);
         panelBotones.add(btnGuardar);
 
@@ -278,21 +336,19 @@ public class VistaProfesorDashboard extends JFrame {
                 });
             }
         } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this,
-                    "No se pudieron cargar los estudiantes del curso '" + materia.getNombreMateria() + "':\n"
-                            + ErrorMensajeUtil.traducirSQLException(e),
+            EstiloUI.mostrarAviso(this,
                     "Error al Cargar Estudiantes",
-                    JOptionPane.ERROR_MESSAGE);
+                    "No se pudieron cargar los estudiantes del curso '" + materia.getNombreMateria() + "':\n"
+                            + ErrorMensajeUtil.traducirSQLException(e));
         }
     }
 
     private void mostrarResumenCurso() {
         Materia materia = obtenerMateriaSeleccionada();
         if (materia == null) {
-            JOptionPane.showMessageDialog(this,
-                    "Seleccione una asignatura para consultar sus estadísticas.",
+            EstiloUI.mostrarAviso(this,
                     "Asignatura Requerida",
-                    JOptionPane.WARNING_MESSAGE);
+                    "Seleccione una asignatura para consultar sus estadísticas.");
             return;
         }
         try {
@@ -300,10 +356,10 @@ public class VistaProfesorDashboard extends JFrame {
             String mensaje = String.format("""
                     Estadísticas de %s (%s)
                     ----------------------------------------
-                    • Total de Estudiantes: %d
-                    • Aprobados:            %d
-                    • Reprobados:           %d
-                    • Promedio General:     %s
+- Total de Estudiantes: %d
+- Aprobados:            %d
+- Reprobados:           %d
+- Promedio General:     %s
                     """,
                     materia.getNombreMateria(),
                     materia.getCodigoMateria(),
@@ -312,12 +368,11 @@ public class VistaProfesorDashboard extends JFrame {
                     res.getReprobados(),
                     res.getPromedioGeneral()
             );
-            JOptionPane.showMessageDialog(this, mensaje, "Resumen Académico del Curso", JOptionPane.INFORMATION_MESSAGE);
+            EstiloUI.mostrarAviso(this, "Resumen Académico del Curso", mensaje);
         } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this,
-                    "No se pudieron consultar las estadísticas del curso:\n" + ErrorMensajeUtil.traducirSQLException(e),
+            EstiloUI.mostrarAviso(this,
                     "Error de Consulta",
-                    JOptionPane.ERROR_MESSAGE);
+                    "No se pudieron consultar las estadísticas del curso:\n" + ErrorMensajeUtil.traducirSQLException(e));
         }
     }
 
@@ -346,29 +401,26 @@ public class VistaProfesorDashboard extends JFrame {
     private void accionGuardarNota() {
         int fila = tablaEstudiantes.getSelectedRow();
         if (fila < 0) {
-            JOptionPane.showMessageDialog(this,
-                    "Seleccione una fila de estudiante en la tabla antes de guardar una calificación.",
+            EstiloUI.mostrarAviso(this,
                     "Selección Requerida",
-                    JOptionPane.WARNING_MESSAGE);
+                    "Seleccione una fila de estudiante en la tabla antes de guardar una calificación.");
             return;
         }
 
         String idMatricula = String.valueOf(modeloTabla.getValueAt(fila, 0)).trim();
         if (idMatricula.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "La fila seleccionada no tiene un ID de matrícula válido.",
+            EstiloUI.mostrarAviso(this,
                     "Matrícula Inválida",
-                    JOptionPane.ERROR_MESSAGE);
+                    "La fila seleccionada no tiene un ID de matrícula válido.");
             return;
         }
 
         String s1 = txtNota1.getText().trim().replace(",", ".");
         String s2 = txtNota2.getText().trim().replace(",", ".");
         if (s1.isEmpty() || s2.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    "Debe ingresar tanto la 'Nota Parcial 1' como la 'Nota Parcial 2'.",
+            EstiloUI.mostrarAviso(this,
                     "Campos Obligatorios",
-                    JOptionPane.WARNING_MESSAGE);
+                    "Debe ingresar tanto la 'Nota Parcial 1' como la 'Nota Parcial 2'.");
             return;
         }
 
@@ -377,10 +429,9 @@ public class VistaProfesorDashboard extends JFrame {
         try {
             n1 = new BigDecimal(s1);
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this,
-                    "La 'Nota Parcial 1' ('" + s1 + "') no es un número decimal válido (ejemplo: 4.5).",
+            EstiloUI.mostrarAviso(this,
                     "Formato Numérico Inválido",
-                    JOptionPane.WARNING_MESSAGE);
+                    "La 'Nota Parcial 1' ('" + s1 + "') no es un número decimal válido (ejemplo: 4.5).");
             txtNota1.requestFocus();
             return;
         }
@@ -388,10 +439,9 @@ public class VistaProfesorDashboard extends JFrame {
         try {
             n2 = new BigDecimal(s2);
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this,
-                    "La 'Nota Parcial 2' ('" + s2 + "') no es un número decimal válido (ejemplo: 3.8).",
+            EstiloUI.mostrarAviso(this,
                     "Formato Numérico Inválido",
-                    JOptionPane.WARNING_MESSAGE);
+                    "La 'Nota Parcial 2' ('" + s2 + "') no es un número decimal válido (ejemplo: 3.8).");
             txtNota2.requestFocus();
             return;
         }
@@ -400,23 +450,20 @@ public class VistaProfesorDashboard extends JFrame {
             controladorNotas.guardarCalificacion(idMatricula, n1, n2, txtObservaciones.getText().trim());
             BigDecimal promedio = controladorNotas.calcularPromedio(n1, n2);
             String estado = controladorNotas.proyectarEstado(promedio);
-            JOptionPane.showMessageDialog(this,
-                    "Calificación guardada con éxito para la matrícula " + idMatricula + ".\n"
-                            + "Promedio final: " + promedio + " (" + estado + ")",
+            EstiloUI.mostrarAviso(this,
                     "Operación Exitosa",
-                    JOptionPane.INFORMATION_MESSAGE);
+                    "Calificación guardada con éxito para la matrícula " + idMatricula + ".\n"
+                            + "Promedio final: " + promedio + " (" + estado + ")");
             cargarEstudiantesDelCurso();
         } catch (IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this,
-                    ex.getMessage(),
+            EstiloUI.mostrarAviso(this,
                     "Nota Fuera de Rango",
-                    JOptionPane.WARNING_MESSAGE);
+                    ex.getMessage());
         } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this,
-                    "No se pudo guardar la calificación en la base de datos:\n"
-                            + ErrorMensajeUtil.traducirSQLException(ex),
+            EstiloUI.mostrarAviso(this,
                     "Error de Persistencia",
-                    JOptionPane.ERROR_MESSAGE);
+                    "No se pudo guardar la calificación en la base de datos:\n"
+                            + ErrorMensajeUtil.traducirSQLException(ex));
         }
     }
 
